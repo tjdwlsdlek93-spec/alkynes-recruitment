@@ -32,12 +32,12 @@ async function workbook(file) {
     typeof file !== 'string' ||
     file.length > 4096 ||
     !path.isAbsolute(file) ||
-    path.extname(file).toLowerCase() !== '.xlsx' ||
+    !['.xlsx','.xlsm'].includes(path.extname(file).toLowerCase()) ||
     path.basename(file).startsWith('~$')
   )
     throw error(
       400,
-      '전체 .xlsx 파일 경로를 입력해 주세요. Excel 임시 잠금 파일(~$)은 선택할 수 없습니다.',
+      '전체 .xlsx 또는 .xlsm 파일 경로를 입력해 주세요. Excel 임시 잠금 파일(~$)은 선택할 수 없습니다.',
     );
   try {
     const before = await fs.stat(file);
@@ -60,7 +60,7 @@ async function workbook(file) {
     if (content.length < 4 || content[0] !== 0x50 || content[1] !== 0x4b)
       throw error(
         422,
-        '완성된 .xlsx 파일이 아닙니다. Excel 저장 또는 동기화 완료를 확인해 주세요.',
+        '완성된 .xlsx 또는 .xlsm 파일이 아닙니다. Excel 저장 또는 동기화 완료를 확인해 주세요.',
       );
     return {
       content,

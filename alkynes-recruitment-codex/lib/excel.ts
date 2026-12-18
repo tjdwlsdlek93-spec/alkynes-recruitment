@@ -114,7 +114,7 @@ export async function parseExcel(
     await book.xlsx.load(buffer as Parameters<typeof book.xlsx.load>[0]);
   } catch {
     throw Error(
-      '엑셀을 읽지 못했습니다. 암호가 없는 .xlsx 파일인지 확인해 주세요.',
+      '엑셀을 읽지 못했습니다. 암호가 없는 .xlsx 또는 .xlsm 파일인지 확인해 주세요.',
     );
   }
   const sheet = book.getWorksheet('채용프로세스 적시성');

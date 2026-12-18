@@ -65,7 +65,7 @@ export default function Page() {
     setError('');
     try {
       if (file.size > 8 * 1024 * 1024)
-        throw Error('8MB 이하 .xlsx 파일을 선택해 주세요.');
+        throw Error('8MB 이하 .xlsx 또는 .xlsm 파일을 선택해 주세요.');
       const next = await parseExcel(await file.arrayBuffer(), file.name);
       if (file.lastModified) next.sourceModifiedAt = new Date(file.lastModified).toISOString();
       setPlan(next);
@@ -183,11 +183,11 @@ export default function Page() {
           파일은 변경하지 않습니다. 자동 연결을 사용하면 파일 저장 후 변경 내용이 반영됩니다. 직접 가져오기는 선택한 시점의 데이터만 반영합니다.
         </p>
         <label className="block text-sm font-medium">
-          엑셀 파일 (.xlsx)
+          엑셀 파일 (.xlsx, .xlsm)
           <input
             className="field mt-2 max-w-xl"
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.xlsm"
             disabled={busy}
             onChange={read}
           />
