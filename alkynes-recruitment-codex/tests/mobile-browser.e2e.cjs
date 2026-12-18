@@ -112,7 +112,13 @@ test('acceptance message copies entered date/documents; mobile login shows same 
     await view.screenshot({path:path.join(root,'mobile-readonly.png'),fullPage:true});assert.equal((await api()).revision,changed.revision+1);await details.getByRole('button',{name:'닫기',exact:true}).click();await view.goto(remoteBase+'/interviews');await view.getByRole('button',{name:'카톡 안내문 작성',exact:true}).click();
     const openNotice=view.getByRole('dialog');await openNotice.getByLabel('공유 안내문',{exact:true}).fill('보존할 작성 중인 문구');
     const priorUrl=view.url();await view.route('**/__alkynes/health',route=>route.fulfill({json:{version:'9999.1.1'}}));await view.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await openNotice.getByRole('alert').filter({hasText:'새 버전의 안내문'}).waitFor();assert.equal(await openNotice.getByRole('button',{name:'카톡 메시지 복사',exact:true}).isDisabled(),true);assert.equal(await openNotice.getByLabel('공유 안내문',{exact:true}).inputValue(),'보존할 작성 중인 문구');assert.equal(view.url(),priorUrl);
+    const updateAlert=openNotice.getByRole('alert').filter({hasText:'새 버전의 안내문'});
+    // A focus check is coalesced while a previous health request is still running.
+    for(let attempt=0;attempt<3 && !(await updateAlert.isVisible());attempt++){
+      await view.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      try{await updateAlert.waitFor({timeout:12000});}catch(error){if(error.name!=='TimeoutError')throw error;}
+    }
+    await updateAlert.waitFor({timeout:15000});assert.equal(await openNotice.getByRole('button',{name:'카톡 메시지 복사',exact:true}).isDisabled(),true);assert.equal(await openNotice.getByLabel('공유 안내문',{exact:true}).inputValue(),'보존할 작성 중인 문구');assert.equal(view.url(),priorUrl);
     await openNotice.getByRole('button',{name:'닫기',exact:true}).last().click();await view.waitForURL(url=>url.href!==priorUrl);await view.getByText('노트북 데이터 · 읽기 전용',{exact:true}).waitFor();
     await view.unroute('**/__alkynes/health');await view.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await view.route('**/__alkynes/data',route=>route.fulfill({status:503,json:{error:'검증용 일시 연결 오류'}}));await view.evaluate(()=>window.dispatchEvent(new Event('focus')));await view.getByRole('alert').filter({hasText:'검증용 일시 연결 오류'}).waitFor();const offlineFooter=view.getByLabel('모바일 접속 관리',{exact:true});assert.equal(await offlineFooter.getByRole('button',{name:'최신 내용 불러오기',exact:true}).count(),1);assert.equal(await offlineFooter.getByRole('button',{name:'접속 종료',exact:true}).count(),1);await view.unroute('**/__alkynes/data');await offlineFooter.getByRole('button',{name:'최신 내용 불러오기',exact:true}).click();await view.getByRole('heading',{name:'면접 일정',exact:true}).waitFor();
