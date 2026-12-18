@@ -20,7 +20,7 @@ export function candidateStatus(candidate: Pick<Candidate, 'status' | 'excelFina
 export function endedCandidate(candidate: Candidate) {
   // The interview may still be marked '면접예정' after an Excel import closes the
   // applicant. Treat any terminal source field as authoritative for exclusion.
-  const terminal = ['서류불합격', '불합격', '지원포기', '입사포기', '실제 입사', '전형종료'];
+  const terminal = ['서류불합격', '불합격', '지원포기', '입사포기', '실제 입사', '전형종료', '전형취소'];
   const excelFinal = finalStatus(candidate.excelFinal);
   return terminal.includes(candidateStatus(candidate)) ||
     terminal.includes(candidate.status) ||

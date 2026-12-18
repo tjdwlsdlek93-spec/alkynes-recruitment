@@ -91,7 +91,6 @@ export default function Page() {
             if ((!editing || editing.requisitionId !== fields.requisitionId) && (!job || job.excelMissing || closedJob(job)))
               throw Error('진행 중인 채용건을 선택해 주세요.');
             const person = editing ? draft.candidates.find(item => item.id === editing.id) : undefined;
-            const previousStatus = person?.status;
             if (editing) {
               const current = draft.candidates.find(c => c.id === editing.id);
               if (!current) throw Error('원본 지원자가 변경되었습니다. 다시 확인해 주세요.');
@@ -102,7 +101,7 @@ export default function Page() {
                 { updatedAt: new Date().toISOString() },
               );
             } else draft.candidates.unshift({ ...newStamp(), ...fields });
-            if (fields.status === '인적성 진행' && previousStatus !== fields.status) {
+            if (fields.status === '인적성 진행') {
               const candidate = editing ? person! : draft.candidates[0];
               draft.requests ||= [];
               const requests = draft.requests.filter(q => q.candidateId === candidate.id && q.stage === '인적성 검사 요청');

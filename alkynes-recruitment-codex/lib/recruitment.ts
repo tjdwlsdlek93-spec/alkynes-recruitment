@@ -30,6 +30,7 @@ export const candidateStatuses = [
   '입사포기',
   '지원포기',
   '전형종료',
+  '전형취소',
   '확인 필요',
   '실제 입사',
 ] as const;

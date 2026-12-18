@@ -16,6 +16,7 @@ const styles = {
   '입사확정': { tone: 'confirmed', Icon: BadgeCheck },
   '입사포기': { tone: 'withdrawn', Icon: UserX },
   '지원포기': { tone: 'withdrawn', Icon: UserMinus },
+  '전형취소': { tone: 'ended', Icon: Archive },
   '전형종료': { tone: 'ended', Icon: Archive },
   '확인 필요': { tone: 'attention', Icon: CircleAlert },
   '실제 입사': { tone: 'confirmed', Icon: Building2 },
