@@ -137,20 +137,24 @@ export async function parseExcel(
     '실제 입사일',
     '비고',
   ];
-  // The legacy expected-date column is optional. Keep logical field indices stable.
-  const expectedColumnPresent = text(sheet.getRow(5).getCell(14).value) === '입사예정일';
-  const sourceHeaders = headers.filter(header => header !== '입사예정일' || expectedColumnPresent);
-  if (sourceHeaders.some((header, index) => text(sheet.getRow(5).getCell(index + 1).value) !== header))
-    throw Error('5행 열 제목을 확인해 주세요. 입사예정일 열은 생략할 수 있으며, 실제 입사일·비고 등 나머지 기본 열은 유지해야 합니다.');
-  const sourceColumns = headers.map(header => sourceHeaders.indexOf(header) + 1);
+  const columnsByName = new Map<string, number[]>();
+  sheet.getRow(5).eachCell((cell, column) => {
+    const name = text(cell.value).replace(/\s+/g, '');
+    if (!name) return;
+    const columns = columnsByName.get(name) ?? [];
+    columns.push(column);
+    columnsByName.set(name, columns);
+  });
   const optionalColumn = (names: string[]) => {
-    const columns: number[] = [];
-    for (let col = sourceHeaders.length + 1; col <= sheet.columnCount; col++) {
-      if (names.includes(text(sheet.getRow(5).getCell(col).value).replace(/\s+/g, ''))) columns.push(col);
-    }
+    const columns = names.flatMap(name => columnsByName.get(name.replace(/\s+/g, '')) ?? []);
     if (columns.length > 1) throw Error(names[0] + ' 열이 중복되어 있습니다. 제목을 확인해 주세요.');
     return columns[0] || 0;
   };
+  const sourceColumns = headers.map(header => {
+    const column = optionalColumn([header]);
+    if (!column && header !== '입사예정일') throw Error('5행 열 제목을 확인해 주세요. 누락된 열: ' + header);
+    return column;
+  });
   const locationColumn = optionalColumn(['면접장소']), interviewerColumn = optionalColumn(['면접관', '면접관명']);
   const jobIdColumn=optionalColumn(['채용고유번호','채용ID']), personIdColumn=optionalColumn(['지원자고유번호','지원자ID']), requestIdColumn=optionalColumn(['요청고유번호','요청ID']), interviewIdColumn=optionalColumn(['면접고유번호','면접ID']);
   const explicit = (row: import('exceljs').Row, col: number, prefix: string) => { const value=col?text(row.getCell(col).value):''; if(!value)return ''; if(!new RegExp('^'+prefix+'-[a-zA-Z0-9-]{8,100}$').test(value))throw Error(row.number+'행 고유번호 형식을 확인해 주세요. 앱에서 내려받은 번호를 사용하세요.'); return value; };
@@ -257,6 +261,8 @@ export async function parseExcel(
         '검토중',
         '서류합격',
         '서류불합격',
+        '인적성 진행',
+        '전형취소',
         '일정조율',
         '면접예정',
         '면접완료',

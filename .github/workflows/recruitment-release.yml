@@ -2,7 +2,7 @@ name: Recruitment app release
 on:
   push:
     tags: ['recruitment-v*']
-    branches: ['recruitment-release-v2026.12.18.4']
+    branches: ['recruitment-release-v2026.12.18.5']
 permissions:
   contents: write
 jobs:

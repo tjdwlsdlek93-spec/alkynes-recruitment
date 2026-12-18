@@ -400,3 +400,19 @@ test('actual join date, notes and interview fields remain aligned when the expec
   assert.deepEqual(current.requests.map(q=>q.excelValues['비고']),legacy.requests.map(q=>q.excelValues['비고']));
   sheet.spliceColumns(14,1);await assert.rejects(parse,/열 제목/);
 });
+
+test('imports a macro workbook with a recruitment number inserted before candidate name', async () => {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await sample());
+  const sheet = book.getWorksheet('채용프로세스 적시성');
+  sheet.spliceColumns(4, 0, [null, null, null, null, '채용번호', '2026-001']);
+  sheet.getCell('AG5').value = '면접장소';
+  sheet.getCell('AH5').value = '면접관';
+  const bytes = await book.xlsx.writeBuffer();
+  const plan = await parseExcel(bytes, 'sample.xlsm');
+  const original = await parseExcel(await sample(), 'sample.xlsx');
+  assert.deepEqual(plan.jobs.map(job => job.id), original.jobs.map(job => job.id));
+  assert.deepEqual(plan.candidates.map(candidate => candidate.id), original.candidates.map(candidate => candidate.id));
+  assert.equal(plan.interviews.length, 2);
+  assert.deepEqual(plan.interviewFields, { location: true, interviewers: true });
+});
