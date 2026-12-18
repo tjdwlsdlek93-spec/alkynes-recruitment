@@ -11,6 +11,61 @@ import { HiringMetrics } from '@/components/HiringMetrics';
 import { TodayWork } from '@/components/WorkspaceOverview';
 import { formatDate, formatDateOnly } from '@/lib/recruitment';
 import { closedJob, requestedPeople, latestRequest } from '@/lib/recruitment-view';
+function WorkspaceSync() {
+  const { data, ready, error, saving } = useRecruitment();
+  const [target, setTarget] = useState<{ origin: string; nonce: string } | null>(null);
+  const [approved, setApproved] = useState(false);
+
+  useEffect(() => {
+    if (window.top !== window || !window.opener || location.hostname !== '127.0.0.1') return;
+    const params = new URLSearchParams(location.search);
+    const origin = params.get('workspaceOrigin') || '';
+    const nonce = params.get('workspaceNonce') || '';
+    if (!/^https:\/\/(?:script\.google\.com|(?:[a-z0-9-]+-script\.)?googleusercontent\.com|script\.googleusercontent\.com)$/i.test(origin) ||
+        !/^[a-f0-9-]{36}$/i.test(nonce)) return;
+    setTarget({ origin, nonce });
+  }, []);
+
+  useEffect(() => {
+    if (!target || !approved || !ready || error || saving) return;
+    const send = () => {
+      if (!window.opener || window.opener.closed) return;
+      const candidates = data.candidates.flatMap(person => {
+        const job = data.requisitions.find(item => item.id === person.requisitionId);
+        if (!job || job.excelMissing || person.excelMissing || closedJob(job) || endedCandidate(person)) return [];
+        const interview = data.interviews.filter(item =>
+          item.candidateId === person.id && interviewGroup(data, item) === 'scheduled'
+        ).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+        const aptitude = (data.requests || []).filter(item =>
+          item.candidateId === person.id && item.stage === '인적성 검사 요청'
+        ).sort((a, b) => b.round - a.round || b.receivedAt.localeCompare(a.receivedAt))[0];
+        const request = aptitude?.status === '취소' ? undefined : aptitude;
+        if (!interview && !request) return [];
+        return [{
+          id: person.id, name: person.name, role: job.role, department: job.department,
+          status: interview ? '면접예정' : request?.examStatus === '실시완료' ? '인적성 응시 완료' : '인적성 검사예정',
+          interviewAt: interview?.startsAt || request?.examAt || '',
+        }];
+      }).sort((a, b) => Number(b.status === '면접예정') - Number(a.status === '면접예정') ||
+        (a.interviewAt || '9999').localeCompare(b.interviewAt || '9999') || a.name.localeCompare(b.name, 'ko'));
+      window.opener.postMessage({ type: 'alkynes-recruitment-snapshot', nonce: target.nonce, candidates }, target.origin);
+    };
+    send();
+    const timer = window.setInterval(send, 60000);
+    return () => window.clearInterval(timer);
+  }, [target, approved, ready, error, saving, data]);
+
+  if (!target) return null;
+  return <section className="card space-y-2 p-4">
+    <h2 className="font-bold">워크스페이스 연결</h2>
+    <p className="break-all text-sm">{target.origin}</p>
+    <p className="text-sm">이 워크스페이스에 진행 중 지원자의 이름, 채용건, 상태와 예정 일시를 보냅니다.</p>
+    <button type="button" className="btn" onClick={() => setApproved(!approved)}>
+      {approved ? '자동 전송 중지' : '전송 승인'}
+    </button>
+  </section>;
+}
+
 export default function Dashboard() {
   const { data } = useRecruitment();
   const [now, setNow] = useState(Date.now);
@@ -38,6 +93,7 @@ export default function Dashboard() {
   const month = today.slice(0, 7);
   return (
     <div className="space-y-6">
+      <WorkspaceSync />
       <header className="dashboard-hero">
         <div><span className="board-eyebrow">ALKYNES · RECRUITMENT BOARD</span><h1>채용 현황</h1><p className="intro"><strong>오늘의 채용, 어디까지 왔을까요?</strong><br/>진행 중인 일정과 지원자를 확인해보세요.</p></div>
         <div className="board-date"><span className="board-eyebrow">TODAY</span><strong>{new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'short' }).format(new Date(now))}</strong><small>나만의 채용 아지트</small></div>

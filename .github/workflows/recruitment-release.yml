@@ -2,6 +2,7 @@ name: Recruitment app release
 on:
   push:
     tags: ['recruitment-v*']
+    branches: ['recruitment-release-v2026.12.18.1']
 permissions:
   contents: write
 jobs:
@@ -24,7 +25,7 @@ jobs:
           node - <<'JS'
           const fs = require('fs');
           const info = JSON.parse(fs.readFileSync('portable/version.json'));
-          info.version = process.env.GITHUB_REF_NAME.replace(/^recruitment-v/, '');
+          info.version = process.env.GITHUB_REF_NAME.replace(/^recruitment-(?:release-)?v/, '');
           if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(info.version)) throw Error('Invalid release tag');
           fs.writeFileSync('portable/version.json', JSON.stringify(info));
           JS
@@ -48,4 +49,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/alkynes-update.json release/alkynes-update.json.gz --title "채용관리 ${GITHUB_REF_NAME#recruitment-v}" --generate-notes
+          tag="${GITHUB_REF_NAME/recruitment-release-v/recruitment-v}"
+          gh release create "$tag" --target "$GITHUB_SHA" release/alkynes-update.json release/alkynes-update.json.gz --title "채용관리 ${tag#recruitment-v}" --generate-notes
