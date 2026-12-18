@@ -11,7 +11,7 @@ import {
 } from '@/lib/recruitment';
 import { closedJob, latestRequest, removeJob } from '@/lib/recruitment-view';
 export default function Page() {
-  const { data, commit } = useRecruitment();
+  const { data, commit, readOnly } = useRecruitment();
   const [editing, setEditing] = useState<Requisition | null | undefined>(
       undefined,
     ),
@@ -93,7 +93,7 @@ export default function Page() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">좋은 동료를 만나는 시작</h1>
           <p className="mt-4 text-sm leading-7 text-slate-200">채용 요청부터 새로운 동료의 합류까지,<br />지금 필요한 채용을 한눈에 확인하세요.</p>
           <p className="mt-6 text-sm text-teal-100">엑셀 연동 공고와 앱에서 등록한 공고를 함께 관리합니다.</p>
-          <button type="button" className="btn mt-3" onClick={() => setEditing(null)}>+ 채용 요청 등록</button>
+          {!readOnly && <button type="button" className="btn mt-3" onClick={() => setEditing(null)}>+ 채용 요청 등록</button>}
         </div>
         <div aria-hidden="true" className="hero-art"><div className="hero-orbit"/><div className="hero-paper"><div className="hero-avatar">✦</div><div className="hero-line"/><div className="hero-line short"/><div className="hero-check">✓</div></div><span className="hero-dot"/></div>
       </section>
