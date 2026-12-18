@@ -4,6 +4,7 @@ import { Archive, BadgeCheck, Building2, CalendarClock, CalendarDays, CircleAler
 import type { Candidate } from '@/lib/recruitment';
 const styles = {
   '검토중': { tone: 'review', Icon: ClipboardList },
+  '인적성 진행': { tone: 'coordination', Icon: ClipboardList },
   '서류합격': { tone: 'passed', Icon: FileCheck2 },
   '서류불합격': { tone: 'rejected', Icon: FileX2 },
   '일정조율': { tone: 'coordination', Icon: CalendarClock },
