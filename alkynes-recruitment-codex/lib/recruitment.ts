@@ -14,9 +14,11 @@ export const requisitionStatuses = [
   '채용취소',
   '자체종결',
 ] as const;
+export const RESUME_MAX_BYTES = 10 * 1024 * 1024;
 export const candidateStatuses = [
   '검토중',
   '서류합격',
+  '인적성 진행',
   '서류불합격',
   '일정조율',
   '면접예정',
@@ -445,7 +447,7 @@ export function validateData(value: unknown): value is RecruitmentData {
           (/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(
             c.resumeData,
           ) &&
-            c.resumeData.length < 1500000)),
+            c.resumeData.length <= 'data:application/pdf;base64,'.length + Math.ceil(RESUME_MAX_BYTES / 3) * 4)),
     )
   )
     return false;

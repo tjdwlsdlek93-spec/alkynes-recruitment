@@ -302,33 +302,42 @@ export function RecruitmentProvider({ children }: { children: ReactNode }) {
         const mode = state.current.mode;
         if (mode === 'loading' || (state.current.blocked && !replacement))
           throw Error('저장소를 먼저 확인해 주세요.');
-        let latest = state.current.data,
-          revision = state.current.revision;
-        if (mode === 'sqlite') {
-          const saved = await database(undefined,'',revision,latest);
-          if (saved && (!saved.data || !validateData(saved.data)))
-            throw Error('기존 DB를 확인하지 못해 저장을 중단했습니다.');
-          if(saved){latest = saved.data!; revision = saved.revision;}
-        } else if (!replacement) latest = browserData();
-        const next = removeLegacySamples(
-          structuredClone(replacement || latest),
-        );
-        change(next);
-        if (!validateData(next))
-          throw Error(
-            '입력 값이나 데이터 연결이 올바르지 않습니다. 저장하지 않았습니다.',
-          );
-        if (mode === 'sqlite') {
-          let ack: Snapshot | null;
-          if(replacement)ack=await database({data:next,revision,beforeRestore:true});
-          else {try{ack=await database({changes:dataPatch(latest,next),revision},'/patch');}catch(e){if(e instanceof StorageError && e.status===404)ack=await database({data:next,revision});else throw e;}}
-          if (!ack) throw Error('DB 저장 결과를 확인하지 못했습니다.');
-          revision = ack.revision;
-          if(ack.changes)Object.assign(next,applyPatch(latest,ack.changes));
-          else if (ack.data && validateData(ack.data)) { Object.assign(next, ack.data); }
-          setBackupWarning(ack.backupWarning || '');
-        } else localStorage.setItem(storageKey, JSON.stringify(next));
-        adopt(next, revision);
+        let readBeforeSave = !!replacement, legacy = false;
+        for (;;) {
+          let latest = state.current.data, revision = state.current.revision;
+          if (mode === 'sqlite' && readBeforeSave) {
+            const saved = await database(undefined, '', revision, latest);
+            if (saved && (!saved.data || !validateData(saved.data)))
+              throw Error('기존 DB를 확인하지 못해 저장을 중단했습니다.');
+            if (saved) { latest = saved.data!; revision = saved.revision; }
+          } else if (mode === 'browser' && !replacement) latest = browserData();
+
+          const next = removeLegacySamples(structuredClone(replacement || latest));
+          change(next);
+          if (!validateData(next)) throw Error('입력 값이나 데이터 연결이 올바르지 않습니다. 저장하지 않았습니다.');
+          if (mode === 'sqlite') {
+            let ack: Snapshot | null;
+            try {
+              ack = replacement || legacy
+                ? await database({ data: next, revision, ...(replacement ? { beforeRestore: true } : {}) })
+                : await database({ changes: dataPatch(latest, next), revision }, '/patch');
+            } catch (error) {
+              if (!readBeforeSave && error instanceof StorageError && [404, 409].includes(error.status)) {
+                readBeforeSave = true;
+                legacy = error.status === 404;
+                continue;
+              }
+              throw error;
+            }
+            if (!ack) throw Error('DB 저장 결과를 확인하지 못했습니다.');
+            revision = ack.revision;
+            if (ack.changes) Object.assign(next, applyPatch(latest, ack.changes));
+            else if (ack.data && validateData(ack.data)) Object.assign(next, ack.data);
+            setBackupWarning(ack.backupWarning || '');
+          } else localStorage.setItem(storageKey, JSON.stringify(next));
+          adopt(next, revision);
+          break;
+        }
         state.current.blocked = false;
         setError('');
         setNotice(message);

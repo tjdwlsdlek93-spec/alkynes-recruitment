@@ -8,7 +8,7 @@ import { changeSummary } from "./excel-changes";
 import { stabilizePlan } from "./excel-integrity";
 import { entityKinds, dataPatch, applyPatch, auditChanges, type EntityPatch } from './data-operations';
 import { redactPerson, preservePrivacy } from './privacy';
-import { formatDate, validateData, type RecruitmentData } from "./recruitment";
+import { formatDate, RESUME_MAX_BYTES, validateData, type RecruitmentData } from "./recruitment";
 const kinds = entityKinds;
 
 function atomic(file: string, value: string) {
@@ -60,10 +60,10 @@ export function createEntityStore(dataDir: string) {
       if (c.resumeData) {
         const content = Buffer.from(c.resumeData.split(",")[1], "base64");
         if (
-          content.length > 1024 * 1024 ||
+          content.length > RESUME_MAX_BYTES ||
           content.subarray(0, 5).toString() !== "%PDF-"
         )
-          fail(400, "이력서는 1MB 이하 PDF만 저장할 수 있습니다.");
+          fail(400, "이력서는 10MB 이하 PDF만 저장할 수 있습니다.");
         const id = createHash("sha256").update(content).digest("hex");
         sql
           .prepare("INSERT OR IGNORE INTO attachments(id,content) VALUES (?,?)")

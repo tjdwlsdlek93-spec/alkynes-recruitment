@@ -1,17 +1,19 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { koreaDate } from '@/lib/scheduling';
+import { defaultDueDate, koreaDate } from '@/lib/scheduling';
 import { useRecruitment } from '@/components/RecruitmentProvider';
 import { Modal, Field, Actions, Empty, value } from '@/components/Forms';
 import { AcceptanceMessage } from '@/components/AcceptanceMessage';
 import { CandidateTimeline } from '@/components/CandidateTimeline';
 import { CandidateStatusBadge } from '@/components/CandidateStatusBadge';
-import { candidateStatuses, formatDateOnly, newStamp, type Candidate } from '@/lib/recruitment';
+import { RESUME_MAX_BYTES, candidateStatuses, formatDateOnly, newStamp, type Candidate } from '@/lib/recruitment';
 import { candidateStatus, endedCandidate, finalStatus } from '@/lib/candidate-state';
 import { closedJob, latestRequest } from '@/lib/recruitment-view';
 export default function Page() {
-  const { data, commit, readOnly } = useRecruitment();
+  const { data, commit, readOnly, storage } = useRecruitment();
+  const resumeLimit = storage === 'sqlite' ? RESUME_MAX_BYTES : 1024 * 1024;
+  const activeJob = (id: string) => data.requisitions.some(r => r.id === id && !r.excelMissing && !closedJob(r));
   const [page,setPage]=useState(1);
   const [editing, setEditing] = useState<Candidate | null | undefined>(),
     [query, setQuery] = useState(''),
@@ -46,8 +48,8 @@ export default function Page() {
       }
       const file = form.get('resume') as File;
       if (file?.size) {
-        if (file.size > 1024 * 1024)
-          throw Error('이력서는 1MB 이하 PDF 파일로 등록해 주세요.');
+        if (file.size > resumeLimit)
+          throw Error('이력서는 '+(resumeLimit / 1024 / 1024)+'MB 이하 PDF 파일로 등록해 주세요.');
         const bytes = new Uint8Array(await file.slice(0, 5).arrayBuffer());
         if (new TextDecoder().decode(bytes) !== '%PDF-')
           throw Error('PDF 형식의 이력서만 등록할 수 있습니다.');
@@ -85,6 +87,11 @@ export default function Page() {
             ' → ' +
             fields.status,
           (draft) => {
+            const job = draft.requisitions.find(r => r.id === fields.requisitionId);
+            if ((!editing || editing.requisitionId !== fields.requisitionId) && (!job || job.excelMissing || closedJob(job)))
+              throw Error('진행 중인 채용건을 선택해 주세요.');
+            const person = editing ? draft.candidates.find(item => item.id === editing.id) : undefined;
+            const previousStatus = person?.status;
             if (editing) {
               const current = draft.candidates.find(c => c.id === editing.id);
               if (!current) throw Error('원본 지원자가 변경되었습니다. 다시 확인해 주세요.');
@@ -95,6 +102,20 @@ export default function Page() {
                 { updatedAt: new Date().toISOString() },
               );
             } else draft.candidates.unshift({ ...newStamp(), ...fields });
+            if (fields.status === '인적성 진행' && previousStatus !== fields.status) {
+              const candidate = editing ? person! : draft.candidates[0];
+              draft.requests ||= [];
+              const requests = draft.requests.filter(q => q.candidateId === candidate.id && q.stage === '인적성 검사 요청');
+              if (!requests.some(q => q.status !== '취소' && q.examStatus !== '실시완료')) {
+                const receivedAt = new Date().toISOString();
+                draft.requests.unshift({
+                  ...newStamp(), candidateId: candidate.id, requisitionId: candidate.requisitionId,
+                  excelJobId: '', stage: '인적성 검사 요청', round: Math.max(0, ...requests.map(q => q.round)) + 1,
+                  receivedAt, dueAt: new Date(defaultDueDate(koreaDate(receivedAt)) + '+09:00').toISOString(), completedAt: '', status: '요청 전',
+                  examStatus: '미실시', owner: '', notes: '',
+                });
+              }
+            }
           },
         )
       )
@@ -132,13 +153,13 @@ export default function Page() {
         </div>
         {!readOnly && <button
           className="btn-primary"
-          disabled={!data.requisitions.length}
+          disabled={readOnly || !data.requisitions.some(r => activeJob(r.id))}
           onClick={() => setEditing(null)}
         >
           + 지원자 등록
         </button>}
       </div>
-      {!data.requisitions.length && <p>먼저 채용 요청을 등록해 주세요.</p>}
+      {!data.requisitions.some(r => activeJob(r.id)) && <p>먼저 진행 중인 채용 요청을 등록해 주세요.</p>}
       <div className="flex flex-wrap gap-3">
         <select className="field max-w-xs" aria-label="지원자 채용 분류" value={group} onChange={e => { setGroup(e.target.value); setReq(''); }}><option value="active">전형 진행중</option><option value="ended">전형 종료 (불합격·포기)</option><option value="closed">채용 완료 기록</option><option value="all">전체 지원자</option></select>
         <input
@@ -271,10 +292,10 @@ export default function Page() {
                   name="requisitionId"
                   disabled={editing?.excelStage !== undefined}
                   required
-                  defaultValue={editing?.requisitionId || req || ''}
+                  defaultValue={editing?.requisitionId || (activeJob(req) ? req : '')}
                 >
                   <option value="">채용건 선택</option>
-                  {data.requisitions.map((r) => (
+                  {data.requisitions.filter(r => editing?.requisitionId === r.id || (!r.excelMissing && !closedJob(r))).map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.code} · {r.department} / {r.role}
                     </option>
@@ -339,7 +360,7 @@ export default function Page() {
                   ))}
                 </select>
               </Field>
-              <Field label="이력서 (PDF, 1MB 이하)">
+              <Field label={`이력서 (PDF, ${resumeLimit / 1024 / 1024}MB 이하)`}>
                 <input
                   className="field"
                   name="resume"

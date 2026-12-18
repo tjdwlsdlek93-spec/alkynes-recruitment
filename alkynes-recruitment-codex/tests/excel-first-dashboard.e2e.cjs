@@ -10,7 +10,7 @@ test('Excel-first UI removes create buttons, provides zero-record message previe
     for (const [route, create, title] of [['requisitions', '+ 채용 요청 등록', null], ['aptitudes', '+ 인적성 요청 등록', '인적성 안내문 예시'], ['interviews', '+ 면접 일정 등록', '면접 안내문 예시']]) {
       await page.goto(base + '/' + route);
       await page.getByRole('heading', { name: route === 'requisitions' ? '채용 요청' : route === 'aptitudes' ? '인적성 관리' : '면접 일정', exact: true }).waitFor();
-      assert.equal(await page.getByRole('button', { name: create, exact: true }).count(), 0);
+      assert.equal(await page.getByRole('button', { name: create, exact: true }).count(), 1);
       if (title) {
         await page.getByRole('button', { name: '카톡 안내문 작성', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: title, exact: true });

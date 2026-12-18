@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { NoticeBadges } from '@/components/NoticeBadges';
 import { interviewConflicts } from '@/lib/workspace';
+import { closedJob } from '@/lib/recruitment-view';
 import { interviewGroup } from '@/lib/interview-state';
 import { MessageLauncher } from '@/components/MessageLauncher';
 import { ShareMessage } from '@/components/ShareMessage';
@@ -92,7 +93,7 @@ export default function Page() {
           } else d.interviews.unshift({ ...newStamp(), ...fields });
           const c = d.candidates.find((c) => c.id === fields.candidateId)!;
           if (
-            ['검토중', '서류합격', '일정조율', '면접예정', '면접완료'].includes(
+            ['검토중', '서류합격', '인적성 진행', '일정조율', '면접예정', '면접완료'].includes(
               c.status,
             ) &&
             fields.status !== '취소'
@@ -139,6 +140,7 @@ export default function Page() {
           </p>
         </div>
       </div>
+      <button type="button" className="btn" onClick={() => setEditing(null)}>+ 면접 일정 등록</button>
       <div className="flex flex-wrap items-center gap-3"><MessageLauncher kind="면접" records={data.interviews.filter(i => classify(i) !== 'cancelled').map(i => ({ id: i.id, label: (data.candidates.find(c => c.id === i.candidateId)?.name || '미지정') + ' · ' + formatDate(i.startsAt) + ' · ' + i.status, generate: audience => interviewMessage(data, i, audience) }))} /><span className="text-sm text-slate-500">공유 가능한 일정 {data.interviews.filter(i => classify(i) !== 'cancelled').length}건 · 기록이 없으면 예시를 확인할 수 있습니다.</span></div>
       <p className="text-sm text-slate-500">안내문은 각 면접 카드의 「카톡 안내문」 버튼에서 확인합니다. 일정이 없다면 엑셀 연동 후 분류·공고 필터를 확인하세요.</p>
       <div className="segmented w-fit max-w-full flex-wrap" role="group" aria-label="면접 일정 분류">
@@ -242,7 +244,7 @@ export default function Page() {
                 disabled={!!editing}
               >
                 <option value="">지원자 선택</option>
-                {data.candidates.map((c) => (
+                {data.candidates.filter(c => editing?.candidateId === c.id || (!c.excelMissing && !endedCandidate(c) && data.requisitions.some(r => r.id === c.requisitionId && !r.excelMissing && !closedJob(r)))).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ·{' '}
                     {
